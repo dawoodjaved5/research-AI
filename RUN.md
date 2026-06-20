@@ -31,11 +31,21 @@ uvicorn app.main:app --reload --port 8000
 
 Open `http://localhost:8000`.
 
+The `/health` endpoint can be used as a readiness probe:
+
+```bash
+curl http://localhost:8000/health
+# → {"status":"ok","mock_mode":false}
+```
+
 ## Run tests
 
 ```bash
-pytest
+MOCK_MODE=true pytest -v
 ```
+
+A `conftest.py` at the project root sets `sys.path` so tests work without
+`PYTHONPATH` or an editable install. Expected output: **48 tests pass**.
 
 ## Run deterministic eval
 
@@ -51,6 +61,14 @@ Expected summary:
   "failed": 0
 }
 ```
+
+## Test suite breakdown
+
+| File | Tests | What it covers |
+|---|---|---|
+| `tests/test_smoke.py` | 5 | Graph compilation and routing basics |
+| `tests/test_foundation.py` | 5 | Bug regression: routing boundary, budget, sanitization, grounding |
+| `tests/test_comprehensive.py` | 38 | Routing edge cases, budget guard, token estimator, sanitization, grounding audit, mock E2E flows, config, graph compile |
 
 ## Useful configuration
 
@@ -71,3 +89,4 @@ Expected summary:
 - Token budget is approximate, not exact billing.
 - The frontier claim audit is lexical and transparent, not a full entailment model.
 - Search timeout is wrapper-side; production should prefer an HTTP client/provider with native cancellation.
+

@@ -57,7 +57,15 @@ def _run(inputs: dict, thread_id: str) -> dict:
         return {"status": "needs_clarification", "question": question, "thread_id": thread_id}
 
     answer = result["messages"][-1].content
-    return {"status": "complete", "answer": answer, "thread_id": thread_id}
+    # Surface research metadata so the UI can display source links and token usage.
+    response: dict = {"status": "complete", "answer": answer, "thread_id": thread_id}
+    if result.get("sources"):
+        response["sources"] = result["sources"]
+    if result.get("estimated_total_tokens"):
+        response["estimated_total_tokens"] = result["estimated_total_tokens"]
+    if result.get("confidence_score") is not None:
+        response["confidence_score"] = result["confidence_score"]
+    return response
 
 
 @app.post("/chat")
@@ -66,6 +74,7 @@ def chat(req: ChatRequest) -> dict:
         raise HTTPException(status_code=400, detail="message cannot be empty")
     thread_id = req.thread_id or str(uuid.uuid4())
     inputs = {"messages": [HumanMessage(content=req.message)], "attempts": 0}
+    logger.info("chat_request", extra={"thread_id": thread_id, "message_len": len(req.message)})
     return _run(inputs, thread_id)
 
 
@@ -73,11 +82,18 @@ def chat(req: ChatRequest) -> dict:
 def resume(req: ResumeRequest) -> dict:
     if not req.clarification.strip():
         raise HTTPException(status_code=400, detail="clarification cannot be empty")
+    logger.info("resume_request", extra={"thread_id": req.thread_id})
     # Continue the conversation now that the user has clarified.
     return _run(Command(resume=req.clarification), req.thread_id)
 
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
+
+
+@app.get("/health")
+def health() -> dict:
+    """Readiness probe: confirms the graph compiled and the app is reachable."""
+    return {"status": "ok", "mock_mode": settings.mock_mode}
 
 
 @app.get("/")

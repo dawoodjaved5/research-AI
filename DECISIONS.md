@@ -49,12 +49,12 @@
 - Choice: Raise `SearchUnavailable` and return a user-safe failure.
 - Trade-off: Sometimes no answer is less satisfying, but it avoids ungrounded hallucination.
 
-## 8. Keep UI mostly unchanged
+## 8. Rebuild the chat UI after core hardening
 
-- Context: README says a nicer UI is nice to have, but the email emphasizes production hardening and proof.
-- Options: Spend time redesigning UI; focus on backend correctness/evals.
-- Choice: Prioritized runtime, eval, docs, and frontier.
-- Trade-off: UI remains simple, but the high-signal engineering work is stronger.
+- Context: README explicitly requests "a nice and clean UI if you can." After core hardening and evals were done, time remained for a UI pass.
+- Options: Keep the minimal 95-line UI; add basic CSS polish; full redesign.
+- Choice: Full redesign — dark premium theme, sidebar with agent pipeline, markdown rendering, typing indicator with stage progression, source citation panel, welcome chips, and responsive layout.
+- Trade-off: More UI code, but delivers the UI quality the assignment requests without requiring a build system.
 
 ## 9. Durable checkpointer deferred
 
@@ -62,3 +62,17 @@
 - Options: Add SQLite/Postgres checkpointing now; document as production follow-up.
 - Choice: Keep `MemorySaver` for demo simplicity and document the limitation.
 - Trade-off: Current app is not multi-process durable; production deployment should replace the checkpointer.
+
+## 10. Fix pytest import path with conftest.py
+
+- Context: Running `pytest` without manual `PYTHONPATH` setup failed with `ModuleNotFoundError: No module named 'app'`, making the test suite non-runnable out of the box.
+- Options: Require users to set `PYTHONPATH`; add `pyproject.toml` with `pythonpath`; add a `conftest.py`; install as editable package.
+- Choice: Root-level `conftest.py` that inserts the project root into `sys.path`.
+- Trade-off: Marginally less explicit than a proper package install, but zero friction — one less step for the reviewer.
+
+## 11. Return sources and metadata from API
+
+- Context: UI needed source URLs to display per-message citations.
+- Options: Return all state; return only answer; selectively return sources + confidence + tokens.
+- Choice: Selectively add `sources`, `confidence_score`, and `estimated_total_tokens` to the success response.
+- Trade-off: Exposes more internal state in the API contract, but enables the UI to show grounding evidence directly.

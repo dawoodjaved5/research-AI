@@ -56,12 +56,12 @@
 - Choice: Full redesign — dark premium theme, sidebar with agent pipeline, markdown rendering, typing indicator with stage progression, source citation panel, welcome chips, and responsive layout.
 - Trade-off: More UI code, but delivers the UI quality the assignment requests without requiring a build system.
 
-## 9. Durable checkpointer deferred
+## 9. Durable checkpointer with SqliteSaver
 
-- Context: The graph still uses `MemorySaver`.
-- Options: Add SQLite/Postgres checkpointing now; document as production follow-up.
-- Choice: Keep `MemorySaver` for demo simplicity and document the limitation.
-- Trade-off: Current app is not multi-process durable; production deployment should replace the checkpointer.
+- Context: The in-memory checkpointer (`MemorySaver`) silently drops all conversation state on restart, making it unsuitable for durable production sessions.
+- Options: Keep MemorySaver and document; implement SQLite checkpointing via `langgraph-checkpoint-sqlite`; implement Postgres checkpointer.
+- Choice: Implement `SqliteSaver` via `langgraph-checkpoint-sqlite` and connect to `checkpoints.sqlite` (configurable), with `:memory:` fallback for tests.
+- Trade-off: Introduces sqlite database file and additional dependencies (`aiosqlite`, `sqlite-vec`), but provides robust thread-safe conversation persistence across server restarts.
 
 ## 10. Fix pytest import path with conftest.py
 

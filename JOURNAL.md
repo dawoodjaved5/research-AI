@@ -92,6 +92,7 @@ a production research assistant. Documented this as DECISIONS #9, deferred to "m
 - **Search resilience** — timeout wrapper, bounded retry/backoff, and user-safe `SearchUnavailable`
   error instead of a raw exception cascade.
 - **Grounding audit** — deterministic, cheap, testable. Creates a visible evidence quality signal.
+- **Durable checkpointing** — upgraded graph state tracking from in-memory to SQLite (`SqliteSaver`), ensuring conversation history persists across restarts, with an autouse `:memory:` configuration in tests to preserve test speed and isolation.
 
 ### What's half-baked
 
@@ -105,8 +106,6 @@ a production research assistant. Documented this as DECISIONS #9, deferred to "m
 
 ### What I would never ship as-is
 
-- **MemorySaver checkpointer** — silently loses all conversation state on restart. Production needs
-  a durable checkpointer (SQLite or Postgres) and a conversation TTL/cleanup job.
 - **No auth or rate-limiting** — the API accepts any thread_id and any message. Production needs
   auth, per-user rate limits, and cost attribution.
 - **No distributed tracing** — the current logging is structured but flat. A production system

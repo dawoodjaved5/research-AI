@@ -82,10 +82,10 @@ Expected summary:
 | `MAX_RAW_RESEARCH_CHARS` | Caps retrieved text included in prompts. |
 | `MAX_INPUT_TOKENS` | Rejects oversized model inputs. |
 | `MAX_TOTAL_TOKENS` | Rejects projected per-query total usage. |
+| `CHECKPOINT_DB_PATH` | File path for the SQLite database checkpointer (default: `checkpoints.sqlite`). Set to empty/null to use in-memory `MemorySaver`. |
 
 ## Known limitations
 
-- `MemorySaver` is fine for a local demo but not durable across process restarts.
 - Token budget is approximate, not exact billing.
 - The frontier claim audit is lexical and transparent, not a full entailment model.
 - Search timeout is wrapper-side; production should prefer an HTTP client/provider with native cancellation.

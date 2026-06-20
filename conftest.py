@@ -8,3 +8,10 @@ from pathlib import Path
 # sys.path so that pytest can always find the `app` package regardless of how
 # it is invoked (e.g., plain `pytest`, `python -m pytest`, or from an IDE).
 sys.path.insert(0, str(Path(__file__).parent))
+
+import pytest
+from app.config import settings
+
+@pytest.fixture(autouse=True)
+def configure_test_settings(monkeypatch):
+    monkeypatch.setattr(settings, "checkpoint_db_path", ":memory:")

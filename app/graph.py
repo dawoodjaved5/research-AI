@@ -13,7 +13,9 @@ Routing is conditional on each agent's output:
     and we still have attempts left, otherwise it proceeds to synthesis.
 """
 
+import sqlite3
 from langgraph.checkpoint.memory import MemorySaver
+from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
 
 from app.agents.clarity import clarity_node
@@ -40,7 +42,7 @@ def route_after_validation(state: AgentState) -> str:
     return "synthesis"
 
 
-def build_graph():
+def build_graph(checkpointer=None):
     builder = StateGraph(AgentState)
 
     builder.add_node("clarity", clarity_node)
@@ -58,7 +60,13 @@ def build_graph():
     )
     builder.add_edge("synthesis", END)
 
-    checkpointer = MemorySaver()
+    if checkpointer is None:
+        if settings.checkpoint_db_path:
+            conn = sqlite3.connect(settings.checkpoint_db_path, check_same_thread=False)
+            checkpointer = SqliteSaver(conn)
+        else:
+            checkpointer = MemorySaver()
+
     return builder.compile(checkpointer=checkpointer)
 
 

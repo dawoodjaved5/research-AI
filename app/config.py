@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     max_output_tokens: int = Field(default=1200, ge=100)
     max_total_tokens: int = Field(default=8000, ge=1000)
 
+    # --- Checkpointing / Persistence ------------------------------------------
+    checkpoint_db_path: str = "checkpoints.sqlite"
+
     # --- Server ---------------------------------------------------------------
     host: str = "0.0.0.0"
     port: int = 8000

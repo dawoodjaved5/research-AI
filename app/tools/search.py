@@ -33,25 +33,51 @@ def _get_client():
 
 
 def _mock_results(query: str) -> list[dict]:
-    company = query.split()[0].strip(" ?!.:,;") or "the company"
+    company = _extract_company_name(query)
     return [
         {
             "title": f"{company} company overview",
             "url": "mock://company-overview",
             "content": (
-                f"{company} is discussed in recent company research coverage with emphasis on "
-                "strategy, product direction, market position, and leadership updates."
+                f"{company} is a company being researched for strategy, product direction, "
+                "market position, and leadership updates."
             ),
         },
         {
             "title": f"{company} recent developments",
             "url": "mock://recent-developments",
             "content": (
-                f"Recent reports about {company} highlight product investment, customer growth, "
+                f"Recent reports about {company} discuss product investment, customer growth, "
                 "competitive pressure, and the need to verify financial claims against primary sources."
             ),
         },
     ]
+
+
+def _extract_company_name(query: str) -> str:
+    known_companies = {
+        "apple": "Apple",
+        "amazon": "Amazon",
+        "google": "Google",
+        "meta": "Meta",
+        "microsoft": "Microsoft",
+        "netflix": "Netflix",
+        "nvidia": "Nvidia",
+        "openai": "OpenAI",
+        "stripe": "Stripe",
+        "tesla": "Tesla",
+    }
+    words = [word.strip(" ?!.:,;").lower() for word in query.split()]
+    for word in words:
+        if word in known_companies:
+            return known_companies[word]
+
+    ignored = {"what", "who", "why", "how", "is", "are", "the", "a", "an", "about", "research", "tell", "me"}
+    for original in query.split():
+        cleaned = original.strip(" ?!.:,;")
+        if cleaned and cleaned.lower() not in ignored:
+            return cleaned.title()
+    return "the company"
 
 
 def _clean_text(value: str, max_chars: int = 1200) -> str:

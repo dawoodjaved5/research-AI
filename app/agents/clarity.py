@@ -33,9 +33,22 @@ class ClarityVerdict(BaseModel):
 
 
 def _mock_clarity(user_query: str) -> ClarityVerdict:
-    vague_terms = {"company", "startup", "business", "competitors", "they", "it"}
-    words = {word.strip(" ?!.:,;").lower() for word in user_query.split()}
-    if len(words & vague_terms) > 0 and len(words) <= 7:
+    words = [word.strip(" ?!.:,;").lower() for word in user_query.split()]
+    vague_terms = {"company", "startup", "business", "competitors", "they", "it", "hi", "hello", "hey"}
+    known_companies = {
+        "apple",
+        "amazon",
+        "google",
+        "meta",
+        "microsoft",
+        "netflix",
+        "nvidia",
+        "openai",
+        "stripe",
+        "tesla",
+    }
+    has_known_company = any(word in known_companies for word in words)
+    if not has_known_company and (len(words) <= 2 or set(words) & vague_terms):
         return ClarityVerdict(
             status="needs_clarification",
             question="Which company are you asking about?",

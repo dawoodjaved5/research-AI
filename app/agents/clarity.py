@@ -11,6 +11,8 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.types import interrupt
 from pydantic import BaseModel, Field
 
+from app.budget import enforce_budget
+from app.config import settings
 from app.llm import get_llm
 from app.state import AgentState
 
@@ -30,18 +32,38 @@ class ClarityVerdict(BaseModel):
     question: str = Field(default="", description="Question to ask when unclear.")
 
 
+def _mock_clarity(user_query: str) -> ClarityVerdict:
+    vague_terms = {"company", "startup", "business", "competitors", "they", "it"}
+    words = {word.strip(" ?!.:,;").lower() for word in user_query.split()}
+    if len(words & vague_terms) > 0 and len(words) <= 7:
+        return ClarityVerdict(
+            status="needs_clarification",
+            question="Which company are you asking about?",
+        )
+    return ClarityVerdict(status="clear")
+
+
 def clarity_node(state: AgentState) -> dict:
     user_query = state["messages"][-1].content
 
-    llm = get_llm(temperature=0).with_structured_output(ClarityVerdict)
-    verdict: ClarityVerdict = llm.invoke(
-        [SystemMessage(content=CLARITY_SYSTEM_PROMPT), HumanMessage(content=user_query)]
-    )
+    budget = enforce_budget(label="clarity", prompt_text=CLARITY_SYSTEM_PROMPT + user_query)
+    if settings.mock_mode:
+        verdict = _mock_clarity(user_query)
+    else:
+        llm = get_llm(temperature=0).with_structured_output(ClarityVerdict)
+        verdict: ClarityVerdict = llm.invoke(
+            [SystemMessage(content=CLARITY_SYSTEM_PROMPT), HumanMessage(content=user_query)]
+        )
 
     if verdict.status == "needs_clarification":
         # Pause the graph and surface the question to the user. Execution
         # resumes here once the user replies with a clarification.
-        answer = interrupt({"question": verdict.question})
-        return {"clarity_status": "clear", "clarification": answer}
+        answer = str(interrupt({"question": verdict.question}))
+        return {
+            "clarity_status": "clear",
+            "clarification": answer,
+            "messages": [HumanMessage(content=answer)],
+            **budget,
+        }
 
-    return {"clarity_status": "clear"}
+    return {"clarity_status": "clear", **budget}

@@ -10,6 +10,8 @@ from typing import Literal
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel
 
+from app.budget import enforce_budget
+from app.config import settings
 from app.llm import get_llm
 from app.state import AgentState
 
@@ -26,16 +28,20 @@ class ValidationVerdict(BaseModel):
 def validator_node(state: AgentState) -> dict:
     question = state["messages"][-1].content
     findings = state.get("findings", "")
+    attempts = state.get("attempts", 0) + 1
 
-    llm = get_llm(temperature=0).with_structured_output(ValidationVerdict)
-    verdict: ValidationVerdict = llm.invoke(
-        [
-            SystemMessage(content=VALIDATOR_SYSTEM_PROMPT),
-            HumanMessage(content=f"User question: {question}\n\nFindings:\n{findings}"),
-        ]
-    )
+    prompt = f"User question: {question}\n\nFindings:\n{findings}"
+    budget = enforce_budget(label="validator", prompt_text=VALIDATOR_SYSTEM_PROMPT + prompt)
+    if settings.mock_mode:
+        validation_result = "sufficient" if state.get("confidence_score", 0) >= 4 else "insufficient"
+    else:
+        llm = get_llm(temperature=0).with_structured_output(ValidationVerdict)
+        verdict: ValidationVerdict = llm.invoke(
+            [
+                SystemMessage(content=VALIDATOR_SYSTEM_PROMPT),
+                HumanMessage(content=prompt),
+            ]
+        )
+        validation_result = verdict.validation_result
 
-    # Record that we've used another research attempt.
-    state["attempts"] = state.get("attempts", 0) + 1
-
-    return {"validation_result": verdict.validation_result}
+    return {"validation_result": validation_result, "attempts": attempts, **budget}

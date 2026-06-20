@@ -26,16 +26,16 @@ from app.state import AgentState
 
 def route_after_research(state: AgentState) -> str:
     """High-confidence research goes straight to synthesis; otherwise validate."""
-    if state["confidence_score"] > settings.confidence_threshold:
+    if state.get("confidence_score", 0) >= settings.confidence_threshold:
         return "synthesis"
     return "validator"
 
 
 def route_after_validation(state: AgentState) -> str:
     """Loop back to research while insufficient and attempts remain."""
-    if state["validation_result"] == "sufficient":
+    if state.get("validation_result") == "sufficient":
         return "synthesis"
-    if state["attempts"] < settings.max_validation_attempts:
+    if state.get("attempts", 0) < settings.max_validation_attempts:
         return "research"
     return "synthesis"
 

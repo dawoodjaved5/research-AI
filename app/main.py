@@ -9,16 +9,20 @@ Exposes a small JSON API plus a static chat UI:
 
 import uuid
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from langchain_core.messages import HumanMessage
+from langgraph.types import Command
 from pydantic import BaseModel
 
 from app.config import settings
+from app.errors import ResearchAssistantError
 from app.graph import graph
+from app.observability import get_logger
 
 app = FastAPI(title="Multi-Agent Research Assistant")
+logger = get_logger(__name__)
 
 
 class ChatRequest(BaseModel):
@@ -33,7 +37,18 @@ class ResumeRequest(BaseModel):
 
 def _run(inputs: dict, thread_id: str) -> dict:
     config = {"configurable": {"thread_id": thread_id}}
-    result = graph.invoke(inputs, config)
+    try:
+        result = graph.invoke(inputs, config)
+    except ResearchAssistantError as exc:
+        logger.warning("request_failed_expected", extra={"thread_id": thread_id, "error": str(exc)})
+        return {"status": "failed", "answer": exc.user_message, "thread_id": thread_id}
+    except Exception as exc:
+        logger.exception("request_failed_unexpected", extra={"thread_id": thread_id})
+        return {
+            "status": "failed",
+            "answer": "Something went wrong while processing your request.",
+            "thread_id": thread_id,
+        }
 
     # If the clarity agent paused for input, surface its question.
     if isinstance(result, dict) and result.get("__interrupt__"):
@@ -47,6 +62,8 @@ def _run(inputs: dict, thread_id: str) -> dict:
 
 @app.post("/chat")
 def chat(req: ChatRequest) -> dict:
+    if not req.message.strip():
+        raise HTTPException(status_code=400, detail="message cannot be empty")
     thread_id = req.thread_id or str(uuid.uuid4())
     inputs = {"messages": [HumanMessage(content=req.message)], "attempts": 0}
     return _run(inputs, thread_id)
@@ -54,9 +71,10 @@ def chat(req: ChatRequest) -> dict:
 
 @app.post("/resume")
 def resume(req: ResumeRequest) -> dict:
+    if not req.clarification.strip():
+        raise HTTPException(status_code=400, detail="clarification cannot be empty")
     # Continue the conversation now that the user has clarified.
-    inputs = {"messages": [HumanMessage(content=req.clarification)], "attempts": 0}
-    return _run(inputs, req.thread_id)
+    return _run(Command(resume=req.clarification), req.thread_id)
 
 
 app.mount("/static", StaticFiles(directory="static"), name="static")

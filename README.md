@@ -27,7 +27,11 @@ START → Clarity → Research → ┬→ Synthesis → END
 - ✅ **Human-in-the-loop** — when a request is ambiguous, the graph pauses and asks the user to clarify, then continues where it left off.
 - ✅ **Confidence-based routing** — high-confidence research goes straight to synthesis; low-confidence research is validated first.
 - ✅ **Validation loop** — findings are re-researched until they are sufficient (up to `MAX_VALIDATION_ATTEMPTS`).
-- ✅ **Web UI** — a minimal chat interface served by FastAPI.
+- ✅ **Web UI** — has a minimal chat interface served by FastAPI. Build a nice and clean UI if you can.
+- ✅ **Nice to have** - Not built but a nice to have. A self-learning and improving agentic system.
+- ✅ **Mock/eval mode** — deterministic local runs without OpenAI or Tavily keys.
+- ✅ **Budget guard** — configurable approximate per-query token budget.
+- ✅ **Grounding audit** — lightweight cross-source agreement labels for retrieved claims.
 
 ## Setup
 
@@ -43,6 +47,12 @@ uvicorn app.main:app --reload
 
 Open http://localhost:8000 and start asking about companies.
 
+For deterministic local verification without API keys:
+
+```bash
+python -m app.eval
+```
+
 ## Project layout
 
 ```
@@ -52,6 +62,9 @@ app/
   state.py       shared graph state schema
   config.py      environment-driven settings
   llm.py         chat-model factory
+  budget.py      approximate token budget guard
+  eval.py        deterministic regression/evaluation harness
+  grounding.py   cross-source claim agreement audit
   agents/        clarity, research, validator, synthesis
   tools/         Tavily search tool
 static/
@@ -65,6 +78,21 @@ tests/
 ```bash
 pytest
 ```
+
+If `pytest` is not installed in the active environment, install `requirements.txt` first or run the deterministic eval:
+
+```bash
+python -m app.eval
+```
+
+## Submission docs
+
+- `BUGREPORT.md` — defects, root causes, fixes, prevention.
+- `EVAL.md` — eval harness design and current result.
+- `DECISIONS.md` — key trade-offs.
+- `AI_LOG.md` — AI collaboration and judgment notes.
+- `RUN.md` — setup/run/test/eval instructions.
+- `FRONTIER.md` and `RESEARCH.md` — original capability and research grounding.
 
 ## Example queries
 

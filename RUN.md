@@ -1,0 +1,73 @@
+# RUN
+
+## Setup
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+```
+
+For real provider mode, set:
+
+```bash
+OPENAI_API_KEY=...
+TAVILY_API_KEY=...
+MOCK_MODE=false
+```
+
+For deterministic local mode, no API keys are required:
+
+```bash
+MOCK_MODE=true
+```
+
+## Run the app
+
+```bash
+uvicorn app.main:app --reload --port 8000
+```
+
+Open `http://localhost:8000`.
+
+## Run tests
+
+```bash
+pytest
+```
+
+## Run deterministic eval
+
+```bash
+MOCK_MODE=true python -m app.eval
+```
+
+Expected summary:
+
+```json
+{
+  "passed": 5,
+  "failed": 0
+}
+```
+
+## Useful configuration
+
+| Variable | Purpose |
+|---|---|
+| `MOCK_MODE` | Runs deterministic fake search/agent behavior without real API keys. |
+| `MAX_SEARCH_RESULTS` | Caps Tavily results. |
+| `SEARCH_TIMEOUT_SECONDS` | Bounds each search attempt. |
+| `SEARCH_MAX_RETRIES` | Controls retry count for failed search. |
+| `MAX_CONTEXT_MESSAGES` | Bounds synthesis conversation history. |
+| `MAX_RAW_RESEARCH_CHARS` | Caps retrieved text included in prompts. |
+| `MAX_INPUT_TOKENS` | Rejects oversized model inputs. |
+| `MAX_TOTAL_TOKENS` | Rejects projected per-query total usage. |
+
+## Known limitations
+
+- `MemorySaver` is fine for a local demo but not durable across process restarts.
+- Token budget is approximate, not exact billing.
+- The frontier claim audit is lexical and transparent, not a full entailment model.
+- Search timeout is wrapper-side; production should prefer an HTTP client/provider with native cancellation.

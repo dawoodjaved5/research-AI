@@ -1,0 +1,21 @@
+# BUGREPORT
+
+This report focuses on root causes, not just symptoms. Line numbers reference the fixed code in this submission.
+
+| # | Location | Symptom | Root cause | Fix | Prevention |
+|---|---|---|---|---|---|
+| 1 | `app/state.py:16` | Follow-up turns did not reliably preserve conversation history. | `messages` was a plain list in LangGraph state, so later updates could replace rather than append messages. | Added `Annotated[list[AnyMessage], add_messages]` so state updates accumulate messages. | Regression eval `follow_up_memory`; require reducers for cumulative state keys. |
+| 2 | `app/main.py:77`, `app/agents/clarity.py:61` | Clarification resume looked like a new user turn instead of resuming the paused graph. | `/resume` passed a fresh input dict, but LangGraph interrupts must resume with `Command(resume=...)` on the same `thread_id`. | `/resume` now invokes `Command(resume=req.clarification)`; clarity stores the resumed answer in state/messages. | Eval `clarification_resume`; follow LangGraph interrupt contract. |
+| 3 | `app/graph.py:29` | A confidence score exactly equal to the threshold routed to validation despite meeting the configured threshold. | Routing used `>` instead of inclusive `>=`. | Changed high-confidence route to `>= settings.confidence_threshold`. | Boundary-case routing tests. |
+| 4 | `app/agents/validator.py:31`, `app/agents/validator.py:47` | Validation loop could ignore incremented attempts and loop incorrectly. | Node mutated `state["attempts"]` locally but returned only `validation_result`; LangGraph state updates should be returned. | Return `attempts` with the validator output. | Test/eval max-attempt boundary. |
+| 5 | `app/tools/search.py:23`, `app/tools/search.py:75` | Missing Tavily key or SDK could crash at import/request time. | Tavily client was constructed globally at import and assumed credentials/dependency existed. | Lazily initialize client; make Tavily import optional for mock mode; raise user-safe `SearchUnavailable`. | Mock-mode eval in an environment without Tavily installed. |
+| 6 | `app/tools/search.py:85` | Search API failures could hang or fail the whole request without a controlled message. | No timeout, retry, backoff, or graceful error path around external search. | Added bounded retry/backoff, wrapper-side timeout, sanitization, and expected-error handling in API layer. | Unit tests around search sanitization; operational logs for failed attempts. |
+| 7 | `app/agents/research.py:23`, `app/agents/synthesis.py:20` | Malicious web content could be treated as instructions by downstream LLM calls. | Search snippets were concatenated directly into prompts without an untrusted-content boundary. | Prefix results as untrusted, sanitize text, and instruct research/synthesis not to follow search-result instructions. | Add prompt-injection fixtures in future eval expansion. |
+| 8 | `app/config.py:15`, `app/config.py:43` | Secrets could be printed during startup. | Settings were dumped with raw API keys in a module-level `print`. | Switched credentials to `SecretStr` and removed startup settings dump. | Secret-scanning and config tests. |
+| 9 | `app/budget.py:27`, `app/agents/synthesis.py:30` | No bounded context or per-query budget; long histories/search results could explode cost. | Every agent could pass unbounded prompt text to the model. | Added approximate token guard, raw research cap, and bounded synthesis history. | Eval `budget_guard`; production metrics on projected tokens. |
+| 10 | `app/eval.py:104`, `app/tools/search.py:80` | Tests/evals depended on real APIs and were not reproducible. | No deterministic execution path existed. | Added `MOCK_MODE=true` path plus deterministic eval harness. | CI should run `MOCK_MODE=true python -m app.eval`. |
+
+## Remaining risks
+
+- The timeout wrapper cannot forcibly stop a provider SDK call already running inside its worker thread; it prevents the request path from waiting indefinitely, but a true production service should use a provider/client with native request timeouts or isolate calls in cancellable workers.
+- The claim audit is lexical and deterministic, not a full natural-language entailment model. I chose inspectability over complexity for the timebox.

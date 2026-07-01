@@ -43,6 +43,41 @@ def _run(inputs: dict, thread_id: str) -> dict:
         logger.warning("request_failed_expected", extra={"thread_id": thread_id, "error": str(exc)})
         return {"status": "failed", "answer": exc.user_message, "thread_id": thread_id}
     except Exception as exc:
+        exc_class_name = exc.__class__.__name__
+        exc_module = exc.__class__.__module__
+        if "openai" in exc_module or "OpenAI" in exc_class_name:
+            err_msg = str(exc)
+            if "insufficient_quota" in err_msg or "quota" in err_msg:
+                answer = "OpenAI API Quota Exceeded: Your key has insufficient credits. Please check your OpenAI billing plan and add funds to your account."
+            elif "invalid_api_key" in err_msg or "Incorrect API key" in err_msg:
+                answer = "OpenAI API Authentication Failed: The API key provided in the .env file is invalid."
+            else:
+                answer = f"OpenAI API Error: {err_msg}"
+            logger.warning("request_failed_openai", extra={"thread_id": thread_id, "error": err_msg})
+            return {"status": "failed", "answer": answer, "thread_id": thread_id}
+
+        if "google" in exc_module.lower() or "google" in exc_class_name.lower():
+            err_msg = str(exc)
+            if "API_KEY_INVALID" in err_msg or "invalid api key" in err_msg.lower():
+                answer = "Google API Authentication Failed: The GOOGLE_API_KEY in your .env file is invalid. Get a free key at https://aistudio.google.com/app/apikey"
+            elif "quota" in err_msg.lower() or "RESOURCE_EXHAUSTED" in err_msg:
+                answer = "Google API Quota Exceeded: You've hit the free-tier rate limit. Wait a moment and try again."
+            else:
+                answer = f"Google API Error: {err_msg}"
+            logger.warning("request_failed_google", extra={"thread_id": thread_id, "error": err_msg})
+            return {"status": "failed", "answer": answer, "thread_id": thread_id}
+
+        if "groq" in exc_module.lower() or "groq" in exc_class_name.lower():
+            err_msg = str(exc)
+            if "invalid_api_key" in err_msg.lower() or "401" in err_msg:
+                answer = "Groq API Authentication Failed: The GROQ_API_KEY in your .env file is invalid. Get a free key at https://console.groq.com/keys"
+            elif "rate_limit" in err_msg.lower() or "429" in err_msg:
+                answer = "Groq rate limit hit. Please wait a moment and try again."
+            else:
+                answer = f"Groq API Error: {err_msg}"
+            logger.warning("request_failed_groq", extra={"thread_id": thread_id, "error": err_msg})
+            return {"status": "failed", "answer": answer, "thread_id": thread_id}
+
         logger.exception("request_failed_unexpected", extra={"thread_id": thread_id})
         return {
             "status": "failed",

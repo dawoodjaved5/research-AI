@@ -14,8 +14,11 @@ class Settings(BaseSettings):
     # --- Provider credentials -------------------------------------------------
     openai_api_key: SecretStr = SecretStr("")
     tavily_api_key: SecretStr = SecretStr("")
+    google_api_key: SecretStr = SecretStr("")
+    groq_api_key: SecretStr = SecretStr("")
 
     # --- Model selection ------------------------------------------------------
+    llm_provider: str = "openai"  # "openai", "google", or "groq"
     llm_model: str = "gpt-4o-mini"
     llm_temperature: float = 0.2
     mock_mode: bool = False

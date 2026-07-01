@@ -910,12 +910,15 @@
     if (el) el.addEventListener("click", () => submit(el.textContent));
   });
 
-  // Mode label
-  fetch("/chat", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ message: " ", thread_id: null }) })
-    .catch(() => {});
-
-  document.getElementById("mode-label").textContent = "Ready";
+  // Mode label — use /health, not /chat, to avoid a guaranteed 400 on every page load
+  fetch("/health")
+    .then(r => r.json())
+    .then(d => {
+      document.getElementById("mode-label").textContent = d.mock_mode ? "Mock mode" : "Ready";
+    })
+    .catch(() => {
+      document.getElementById("mode-label").textContent = "Offline";
+    });
 </script>
 </body>
 </html>

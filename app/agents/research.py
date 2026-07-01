@@ -33,18 +33,45 @@ class ResearchResult(BaseModel):
     confidence_score: int = Field(ge=0, le=10)
 
 
+FOLLOW_UP_TRIGGERS = {"yes", "sure", "ok", "okay", "more", "continue", "tell", "go", "deeper", "ahead", "what", "else"}
+
+
+def _is_follow_up(text: str) -> bool:
+    """Return True if the message is a short follow-up with no new topic."""
+    words = [w.strip(" ?!.,;").lower() for w in text.split()]
+    return len(words) <= 4 and bool(set(words) & FOLLOW_UP_TRIGGERS)
+
+
 def _build_query(state: AgentState) -> str:
-    """Construct the search query from the user's question (and any clarification)."""
+    """Construct the search query from the user's question and conversation context.
+
+    When the latest message is a vague follow-up (e.g. "yes", "tell me more"),
+    look back through history to find the last substantive user question so
+    the search is grounded in the actual topic, not the one-word reply.
+    """
+    messages = state["messages"]
     human_messages = [
-        str(message.content)
-        for message in state["messages"]
-        if message.__class__.__name__ == "HumanMessage"
+        str(msg.content)
+        for msg in messages
+        if msg.__class__.__name__ == "HumanMessage"
     ]
-    question = human_messages[-1] if human_messages else str(state["messages"][-1].content)
+
+    latest = human_messages[-1] if human_messages else str(messages[-1].content)
     clarification = state.get("clarification")
+
+    # If clarification was provided alongside a prior question, combine them.
     if clarification and len(human_messages) >= 2:
         return f"{human_messages[-2]} {clarification}"
-    return question
+
+    # If the latest message is a short follow-up, find the last substantive question.
+    if _is_follow_up(latest) and len(human_messages) >= 2:
+        for prior in reversed(human_messages[:-1]):
+            if not _is_follow_up(prior):
+                return f"{prior} — follow-up: {latest}"
+        return latest  # fallback: nothing substantive found
+
+    return latest
+
 
 
 def _format_results(results: list[dict]) -> str:
